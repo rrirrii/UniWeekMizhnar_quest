@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Міжнар Квест</title>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --main-blue: #1A2B4C; 
+            --light-blue: #3A4F7A;
+            --bg-color: #F0F4F8;
+            --card-bg: #FFFFFF;
+            --text-dark: #1A2B4C;
+            --text-muted: #7A8B99;
+            --success-bg: #E8F5E9;
+            --success-text: #2E7D32;
+        }
+        
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-dark);
+            margin: 0;
+            padding: 20px;
+            text-align: center;
+            line-height: 1.6;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .hidden { display: none !important; }
+
+        h2 { font-weight: 700; font-size: 24px; margin-bottom: 8px; }
+        h3 { font-weight: 600; font-size: 20px; margin-bottom: 15px; color: var(--main-blue); }
+
+        /* Прибираємо стандартний аутлайн для фокусу мишкою, але залишаємо для клавіатури */
+        :focus:not(:focus-visible) { outline: none; }
+        :focus-visible { outline: 2px solid var(--main-blue); outline-offset: 2px; border-radius: 4px; }
+
+        button {
+            background-color: var(--main-blue);
+            color: var(--card-bg);
+            border: none;
+            padding: 16px 32px;
+            font-size: 16px;
+            border-radius: 16px;
+            margin-top: 20px;
+            cursor: pointer;
+            font-weight: 600;
+            font-family: inherit;
+            box-shadow: 0 8px 20px rgba(26, 43, 76, 0.25);
+            transition: all 0.3s ease;
+            width: 100%;
+            max-width: 320px;
+            letter-spacing: 0.5px;
+        }
+
+        button:active {
+            transform: translateY(3px);
+            box-shadow: 0 4px 10px rgba(26, 43, 76, 0.2);
+        }
+
+        #start-screen {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            flex: 1;
+            width: 100%;
+            animation: slideUp 0.8s ease-out forwards;
+        }
+
+        #start-screen img {
+            width: 160px;
+            margin-bottom: 40px;
+            filter: drop-shadow(0 12px 24px rgba(26, 43, 76, 0.15));
+        }
+
+        #map-screen {
+            width: 100%;
+            max-width: 400px;
+            animation: fadeIn 0.6s ease-in-out;
+            padding-top: 20px;
+        }
+
+        .map-container {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            position: relative;
+            padding-bottom: 30px;
+        }
+
+        .map-container::before {
+            content: '';
+            position: absolute;
+            left: 28px;
+            top: 20px;
+            bottom: 40px;
+            width: 2px;
+            background-color: #D1D9E6;
+            z-index: 0;
+        }
+
+        .location-btn {
+            display: flex;
+            align-items: center;
+            width: 100%;
+            padding: 16px 20px;
+            background-color: var(--card-bg);
+            border-radius: 20px;
+            font-size: 15px;
+            font-weight: 600;
+            text-align: left;
+            position: relative;
+            z-index: 1;
+            box-shadow: 0 4px 15px rgba(26, 43, 76, 0.04);
+            border: 2px solid transparent;
+            transition: all 0.3s ease;
+            opacity: 0.7;
+        }
+
+        .step-indicator {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background-color: var(--bg-color);
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 15px;
+            font-weight: 700;
+            font-size: 14px;
+            flex-shrink: 0;
+            transition: all 0.3s ease;
+        }
+
+        .location-info {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .location-title { color: var(--text-muted); }
+        .location-status { font-size: 12px; font-weight: 500; margin-top: 2px; }
+
+        .location-btn.completed {
+            background-color: var(--card-bg);
+            opacity: 1;
+            pointer-events: auto;
+            cursor: pointer;
+        }
+        .location-btn.completed .step-indicator {
+            background-color: var(--main-blue);
+            color: white;
+        }
+        .location-btn.completed .location-title { color: var(--main-blue); }
+        .location-btn.completed .location-status { color: var(--main-blue); }
+
+        .location-btn.active {
+            background-color: var(--card-bg);
+            border: 2px solid var(--main-blue);
+            opacity: 1;
+            pointer-events: auto;
+            cursor: pointer;
+            box-shadow: 0 8px 25px rgba(26, 43, 76, 0.12);
+            transform: scale(1.02);
+        }
+        .location-btn.active .step-indicator {
+            background-color: var(--main-blue);
+            color: white;
+            animation: pulse 2s infinite;
+        }
+        .location-btn.active .location-title { color: var(--main-blue); }
+        .location-btn.active .location-status { color: var(--main-blue); font-weight: 700; }
+
+        .modal {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15, 23, 42, 0.7);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .modal.show {
+            opacity: 1;
+            visibility: visible;
+        }
+        
+        .modal-content {
+            background: var(--card-bg);
+            padding: 35px 25px 25px;
+            border-radius: 28px;
+            width: 90%;
+            max-width: 380px;
+            position: relative;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+            text-align: center;
+            transform: translateY(20px);
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .modal.show .modal-content {
+            transform: translateY(0);
+        }
+
+        .close-btn {
+            position: absolute;
+            top: 15px;
+            right: 20px;
+            font-size: 32px;
+            color: var(--text-muted);
+            cursor: pointer;
+            line-height: 1;
+            font-weight: 300;
+            transition: color 0.2s;
+        }
+
+        .close-btn:active { color: var(--main-blue); }
+
+        #modal-title {
+            color: var(--main-blue);
+            font-size: 22px;
+            margin-bottom: 12px;
+        }
+
+        #modal-desc {
+            color: var(--text-muted);
+            font-size: 14px;
+            font-weight: 500;
+            margin-bottom: 25px;
+            text-align: left;
+            background-color: var(--bg-color);
+            padding: 15px;
+            border-radius: 16px;
+        }
+
+        #reader { 
+            width: 100%; 
+            border-radius: 16px; 
+            overflow: hidden; 
+            margin-top: 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        
+        #reader video { object-fit: cover; }
+
+        .success-badge {
+            background-color: var(--success-bg);
+            color: var(--success-text);
+            padding: 16px;
+            border-radius: 16px;
+            font-weight: 600;
+            margin-top: 15px;
+            display: inline-block;
+            width: 100%;
+            font-size: 15px;
+        }
+
+        .reset-link {
+            display: inline-block;
+            margin-top: 20px;
+            color: var(--text-muted);
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            padding: 10px;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(26, 43, 76, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(26, 43, 76, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(26, 43, 76, 0); }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="start-screen">
+        <img src="logo.png" alt="Емблема факультету">
+        <h2>Почни свою подорож</h2>
+        <p style="color: var(--text-muted); font-size: 15px; margin-bottom: 20px; font-weight: 500;">
+            Досліди всі локації факультету та дізнайся його секрети
+        </p>
+        <button onclick="startQuest()">Розпочати квест</button>
+    </div>
+
+    <div id="map-screen" class="hidden">
+        <h3>Карта квесту</h3>
+        <div class="map-container" id="locations-list" role="list">
+        </div>
+        <span class="reset-link" onclick="resetProgress()" onkeydown="handleKeyClick(event)" role="button" tabindex="0">Скинути прогрес (для тестування)</span>
+    </div>
+
+    <div id="modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeModal()" onkeydown="handleKeyClick(event)" role="button" aria-label="Закрити вікно" tabindex="0">
+                <span aria-hidden="true">×</span>
+            </span>
+            <h2 id="modal-title" tabindex="-1">Назва локації</h2>
+            <p id="modal-desc" aria-live="polite">Опис локації...</p>
+            
+            <div id="scanner-area">
+                <button id="scan-btn" onclick="startScanner()">Відсканувати QR-код</button>
+                <div id="reader"></div>
+            </div>
+            
+            <div id="success-msg" class="hidden success-badge" aria-live="polite">
+                <span aria-hidden="true">🎉</span> Вітаю! Локацію відкрито.
+            </div>
+        </div>
+    </div>
+
+<script>
+    const locations = [
+        { id: 1, title: "205 аудиторія", desc: "Ця аудиторія часто використовується для різних студентських активностей, зустрічей з гостями та тренінгів. Так ви б могли знайти тут наш дебатний клуб, зустрітися тут з Надзвичайним і Повноважним Послом, стати учасником моделі ООН або послухати про життєвий шлях успішного бізнесмена.", qrKey: "quest_step_1" },
+        { id: 2, title: "Кафедра іноземних мов", desc: "На цій кафедрі зібралися не тільки знавці англійської мови, а також німецької, французької, іспанської та багатьох інших. Це справжній поліглот-хаб нашого факультету, де ти здобудеш мовну базу для майбутньої міжнародної кар'єри.", qrKey: "quest_step_2" },
+        { id: 3, title: "Кафедра міжнародного права", desc: "Тут вивчають правила гри на світовій арені. Від прав людини до міжнародної правосуб'єктності та космічного права — саме тут готують фахівців, які знають, як юридично захистити інтереси держави чи великої корпорації.", qrKey: "quest_step_3" },
+        { id: 4, title: "Кафедра міжнародних економічних відносин", desc: "Серце економічної думки факультету! Тут аналізують структуру ВВП різних країн, досліджують глобальні ринки, міжнародну торгівлю та інвестиції. Місце, де формуються майбутні фінансові аналітики та круті макроекономісти.", qrKey: "quest_step_4" },
+        { id: 5, title: "Кафедра європейських та регіональних студій", desc: "Бажаєш знати все про Європейський Союз, його інституції та політику розширення? Або ж дослідити специфіку країн Азії чи Латинської Америки? Ця кафедра — твій провідник у глибоке розуміння регіональних процесів.", qrKey: "quest_step_5" },
+        { id: 6, title: "Кафедра міжнародних відносин", desc: "Справжня кузня майбутніх дипломатів, консулів та аташе. Тут вчаться мистецтву переговорів, тонкощам дипломатичного протоколу та етикету, аналізуючи стратегічні відносини між державами на найвищому рівні.", qrKey: "quest_step_6" },
+        { id: 7, title: "Кафедра міжнародних комунікацій", desc: "Інформація — це зброя і ресурс. На цій кафедрі вивчають PR, створення медіаконтенту, управління репутацією та цифрову дипломатію. Якщо хочеш навчитися формувати імідж у соцмережах та світових медіа — тобі сюди.", qrKey: "quest_step_7" },
+        { id: 8, title: "Кафедра міжнародної безпеки", desc: "Фінальна точка нашого квесту! Тут вивчають найсерйозніші глобальні виклики: від кіберзагроз та інформаційних війн до геополітики та стратегій національної безпеки. Місце, де вчаться передбачати кризи.", qrKey: "quest_step_8" },
+        { id: 9, title: "Кафедра європейського права", desc: "Тут вивчають правові системи країн Європи та інституційне право ЄС. Ідеальне місце для тих, хто мріє працювати в європейських структурах чи відстоювати інтереси в міжнародних судах.", qrKey: "quest_step_9" },
+        { id: 10, title: "Кафедра міжнародного економічного аналізу і фінансів", desc: "Світ великих грошей, транснаціональних корпорацій та фінансових ринків. Тут навчають аналізувати світову економіку та майстерно керувати міжнародними капіталами.", qrKey: "quest_step_10" }
+    ];
+
+    let currentProgress = parseInt(localStorage.getItem('questProgress')) || 1;
+    let selectedLocation = null;
+    let html5QrCode = null;
+    let lastFocusedElement = null; // Змінна для збереження фокусу
+
+    // Універсальна функція для натискання кнопок клавішами Enter та Пробіл
+    function handleKeyClick(event) {
+        if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            event.target.click();
+        }
+    }
+
+    function startQuest() {
+        document.getElementById('start-screen').classList.add('hidden');
+        document.getElementById('map-screen').classList.remove('hidden');
+        renderMap();
+    }
+
+    function renderMap() {
+        const list = document.getElementById('locations-list');
+        list.innerHTML = '';
+        
+        locations.forEach((loc, index) => {
+            const btn = document.createElement('div');
+            btn.className = 'location-btn';
+            btn.setAttribute('role', 'listitem');
+            
+            if (loc.id < currentProgress) {
+                btn.classList.add('completed');
+                btn.setAttribute('role', 'button');
+                btn.setAttribute('tabindex', '0');
+                btn.setAttribute('aria-label', loc.title + ' - Пройдено');
+                btn.onkeydown = handleKeyClick; // Додано для клавіатури
+                btn.innerHTML = `
+                    <div class="step-indicator" aria-hidden="true">✓</div>
+                    <div class="location-info">
+                        <span class="location-title" aria-hidden="true">${loc.title}</span>
+                        <span class="location-status" aria-hidden="true">Пройдено</span>
+                    </div>
+                `;
+                btn.onclick = () => openModal(loc, true);
+            } else if (loc.id === currentProgress) {
+                btn.classList.add('active');
+                btn.setAttribute('role', 'button');
+                btn.setAttribute('tabindex', '0');
+                btn.setAttribute('aria-label', loc.title + ' - Шукати тут');
+                btn.onkeydown = handleKeyClick; // Додано для клавіатури
+                btn.innerHTML = `
+                    <div class="step-indicator" aria-hidden="true">${loc.id}</div>
+                    <div class="location-info">
+                        <span class="location-title" aria-hidden="true">${loc.title}</span>
+                        <span class="location-status" aria-hidden="true">Шукати тут</span>
+                    </div>
+                `;
+                btn.onclick = () => openModal(loc, false);
+            } else {
+                btn.setAttribute('aria-label', 'Таємна локація - Відкриється згодом');
+                btn.innerHTML = `
+                    <div class="step-indicator" aria-hidden="true">🔒</div>
+                    <div class="location-info">
+                        <span class="location-title" aria-hidden="true">Таємна локація</span>
+                        <span class="location-status" aria-hidden="true">Відкриється згодом</span>
+                    </div>
+                `;
+            }
+            list.appendChild(btn);
+        });
+
+        if (currentProgress > locations.length) {
+            setTimeout(() => {
+                alert("🏆 Вітаю! Ти пройшов весь Міжнар квест і тепер знаєш факультет як свої п'ять пальців!");
+            }, 500);
+        }
+    }
+
+    function openModal(loc, isCompleted) {
+        // Зберігаємо елемент, з якого відкрили модалку
+        lastFocusedElement = document.activeElement;
+
+        selectedLocation = loc;
+        document.getElementById('modal-title').innerText = loc.title;
+        
+        const modal = document.getElementById('modal');
+        modal.classList.remove('hidden');
+        setTimeout(() => modal.classList.add('show'), 10);
+        
+        document.getElementById('scan-btn').classList.remove('hidden');
+        document.getElementById('reader').innerHTML = '';
+        
+        if (isCompleted) {
+            document.getElementById('modal-desc').innerText = loc.desc;
+            document.getElementById('scanner-area').classList.add('hidden');
+            document.getElementById('success-msg').classList.remove('hidden');
+        } else {
+            document.getElementById('modal-desc').innerHTML = "Знайди цю локацію та <b aria-hidden=\"true\">відскануй QR-код</b> на дверях, щоб відкрити інформацію!";
+            // Даємо читалкам чистий текст без зайвих тегів
+            document.getElementById('modal-desc').setAttribute('aria-label', 'Знайди цю локацію та відскануй QR-код на дверях, щоб відкрити інформацію!');
+            document.getElementById('scanner-area').classList.remove('hidden');
+            document.getElementById('success-msg').classList.add('hidden');
+        }
+
+        // Переводимо фокус на заголовок модального вікна для скрінрідера
+        setTimeout(() => {
+            document.getElementById('modal-title').focus();
+        }, 300);
+    }
+
+    function closeModal() {
+        const modal = document.getElementById('modal');
+        modal.classList.remove('show');
+        setTimeout(() => {
+            modal.classList.add('hidden');
+            stopScanner();
+            
+            // Повертаємо фокус туди, звідки прийшли (критично для навігації з клавіатури)
+            if (lastFocusedElement) {
+                lastFocusedElement.focus();
+            }
+        }, 300);
+    }
+
+    function startScanner() {
+        document.getElementById('scan-btn').classList.add('hidden');
+        
+        // Повідомлення для скрінрідерів, що камера активна
+        const scanDesc = document.getElementById('modal-desc');
+        scanDesc.innerText = "Камера увімкнена. Наведіть її на QR-код.";
+        
+        html5QrCode = new Html5Qrcode("reader");
+        const config = { fps: 10, qrbox: { width: 250, height: 250 } };
+
+        html5QrCode.start({ facingMode: "environment" }, config, onScanSuccess, onScanFailure)
+        .catch(err => {
+            alert("Не вдалося отримати доступ до камери. Перевір, чи надано дозвіл у налаштуваннях браузера.");
+            document.getElementById('scan-btn').classList.remove('hidden');
+        });
+    }
+
+    function stopScanner() {
+        if (html5QrCode && html5QrCode.isScanning) {
+            html5QrCode.stop().then(() => {
+                html5QrCode.clear();
+            }).catch(err => {
+                console.log("Помилка зупинки камери", err);
+            });
+        }
+    }
+
+    function onScanSuccess(decodedText, decodedResult) {
+        if (decodedText === selectedLocation.qrKey) {
+            stopScanner();
+            currentProgress++;
+            localStorage.setItem('questProgress', currentProgress);
+            
+            document.getElementById('scanner-area').classList.add('hidden');
+            document.getElementById('modal-desc').innerText = selectedLocation.desc;
+            document.getElementById('success-msg').classList.remove('hidden');
+            
+            renderMap();
+        } else {
+            alert("Схоже, це код від іншої локації! Шукай далі.");
+        }
+    }
+
+    function onScanFailure(error) { 
+    }
+
+    function resetProgress() {
+        if(confirm("Ти впевнений, що хочеш скинути весь прогрес?")) {
+            localStorage.removeItem('questProgress');
+            currentProgress = 1;
+            renderMap();
+            document.getElementById('start-screen').classList.remove('hidden');
+            document.getElementById('map-screen').classList.add('hidden');
+            
+            // Фокус на кнопку старту після скидання
+            setTimeout(() => {
+                document.querySelector('#start-screen button').focus();
+            }, 100);
+        }
+    }
+
+    if (currentProgress > 1) {
+        startQuest();
+    }
+</script>
+</body>
+</html>
